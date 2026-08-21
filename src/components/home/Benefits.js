@@ -1,0 +1,2 @@
+import React from 'react'; import {BadgeCheck,Truck,LockKeyhole,RotateCcw} from 'lucide-react'; const items=[[BadgeCheck,'Quality Selected','Products chosen with everyday value in mind.'],[Truck,'UAE Delivery','Simple delivery options across the UAE.'],[LockKeyhole,'Secure Checkout','Your shopping flow is built with security in mind.'],[RotateCcw,'Easy Support','Clear help and support whenever you need it.']];
+export default function Benefits(){return <section className='benefits'>{items.map(([I,t,d])=><div key={t}><I/><div><h3>{t}</h3><p>{d}</p></div></div>)}</section>}
