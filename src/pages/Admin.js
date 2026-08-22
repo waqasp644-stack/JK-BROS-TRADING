@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { 
   LayoutDashboard, ShoppingBag, ShieldCheck, 
-  Search, Plus, Trash2, Edit, X, ArrowLeft, PackageCheck
+  Search, Plus, Trash2, Edit, X, ArrowLeft, PackageCheck, ShoppingCart
 } from 'lucide-react';
-import { products as initialProducts, categories } from '../data/products';
+import { categories } from '../data/products';
+import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { db } from '../firebase/config';
 
-export default function Admin({ setPage }) {
+export default function Admin({ setPage, products = [], setProducts, orders = [], setOrders }) {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   
-  // States
-  const [productList, setProductList] = useState(initialProducts || []);
+  // Admin Access State
   const [adminEmails, setAdminEmails] = useState(['jkbrostrading@gmail.com']);
   const [newAdminInput, setNewAdminInput] = useState('');
   
@@ -26,7 +27,7 @@ export default function Admin({ setPage }) {
     description: ''
   });
 
-  // Admin Grant Functionality
+  // Admin Access Handlers
   const handleAddAdmin = (e) => {
     e.preventDefault();
     if (newAdminInput && !adminEmails.includes(newAdminInput.toLowerCase())) {
@@ -49,14 +50,14 @@ export default function Admin({ setPage }) {
     if (!formData.name || !formData.price) return;
 
     if (editingId) {
-      setProductList(productList.map(p => p.id === editingId ? { ...formData, id: editingId, price: Number(formData.price) } : p));
+      setProducts(products.map(p => p.id === editingId ? { ...formData, id: editingId, price: Number(formData.price) } : p));
     } else {
       const newProduct = {
         ...formData,
-        id: Date.now(),
+        id: `p_${Date.now()}`,
         price: Number(formData.price)
       };
-      setProductList([newProduct, ...productList]);
+      setProducts([newProduct, ...products]);
     }
 
     setIsModalOpen(false);
@@ -77,13 +78,47 @@ export default function Admin({ setPage }) {
   };
 
   const handleDeleteProduct = (id) => {
-    if (window.confirm("Kiya aap is product ko delete karna chahte hain?")) {
-      setProductList(productList.filter(p => p.id !== id));
+    if (window.confirm("Kya aap is product ko delete karna chahte hain?")) {
+      setProducts(products.filter(p => p.id !== id));
     }
   };
 
-  // Live Filter Logic (Search by ID or Name)
-  const filteredProducts = productList.filter(p => {
+  // Order Status Handler
+  const handleOrderStatusChange = async (orderId, newStatus) => {
+    if (setOrders) {
+      setOrders(orders.map(order => order.id === orderId ? { ...order, status: newStatus } : order));
+    }
+
+    try {
+      if (db) {
+        const orderRef = doc(db, "orders", orderId);
+        await updateDoc(orderRef, { status: newStatus });
+      }
+    } catch (error) {
+      console.error("Firebase status update error:", error);
+    }
+  };
+
+  // Order Delete Handler (UI + Firebase)
+  const handleDeleteOrder = async (orderId) => {
+    if (window.confirm("Kya aap is order ko delete karna chahte hain?")) {
+      if (setOrders) {
+        setOrders(orders.filter(order => order.id !== orderId));
+      }
+
+      try {
+        if (db) {
+          const orderRef = doc(db, "orders", orderId);
+          await deleteDoc(orderRef);
+        }
+      } catch (error) {
+        console.error("Firebase order delete error:", error);
+      }
+    }
+  };
+
+  // Live Product Filter
+  const filteredProducts = products.filter(p => {
     const matchesSearch = (p.name && p.name.toLowerCase().includes(searchTerm.toLowerCase())) || 
                           String(p.id).toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
@@ -93,7 +128,7 @@ export default function Admin({ setPage }) {
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'sans-serif' }}>
       
-      {/* 🟢 LEFT SIDEBAR PANEL */}
+      {/* LEFT SIDEBAR PANEL */}
       <aside style={{ width: '260px', backgroundColor: '#0f172a', color: '#fff', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px', marginBottom: '10px' }}>
           <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#16a34a' }}></div>
@@ -107,6 +142,9 @@ export default function Admin({ setPage }) {
           <button onClick={() => setActiveTab('products')} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', borderRadius: '8px', border: 'none', background: activeTab === 'products' ? '#16a34a' : 'transparent', color: '#fff', cursor: 'pointer', fontWeight: '600' }}>
             <ShoppingBag size={18} /> Products & Inventory
           </button>
+          <button onClick={() => setActiveTab('orders')} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', borderRadius: '8px', border: 'none', background: activeTab === 'orders' ? '#16a34a' : 'transparent', color: '#fff', cursor: 'pointer', fontWeight: '600' }}>
+            <ShoppingCart size={18} /> Customer Orders ({orders.length})
+          </button>
           <button onClick={() => setActiveTab('access')} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', borderRadius: '8px', border: 'none', background: activeTab === 'access' ? '#16a34a' : 'transparent', color: '#fff', cursor: 'pointer', fontWeight: '600' }}>
             <ShieldCheck size={18} /> Admin Access Controls
           </button>
@@ -119,41 +157,40 @@ export default function Admin({ setPage }) {
         </div>
       </aside>
 
-      {/* 🟢 RIGHT MAIN DASHBOARD CONTENT */}
+      {/* RIGHT MAIN CONTENT */}
       <main style={{ flex: 1, padding: '32px 40px', overflowY: 'auto' }}>
         
         {/* STATS OVERVIEW CARDS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '32px' }}>
           <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ padding: '12px', background: '#dcfce7', color: '#16a34a', borderRadius: '10px' }}><ShoppingBag size={24} /></div>
             <div>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Total Items</p>
-              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{productList.length}</h3>
+              <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Total Products</p>
+              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{products.length}</h3>
             </div>
           </div>
 
           <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ padding: '12px', background: '#e0f2fe', color: '#0284c7', borderRadius: '10px' }}><PackageCheck size={24} /></div>
+            <div style={{ padding: '12px', background: '#e0f2fe', color: '#0284c7', borderRadius: '10px' }}><ShoppingCart size={24} /></div>
+            <div>
+              <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Total Orders</p>
+              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{orders.length}</h3>
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ padding: '12px', background: '#fef3c7', color: '#d97706', borderRadius: '10px' }}><PackageCheck size={24} /></div>
             <div>
               <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Categories</p>
-              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{categories ? categories.length : 5}</h3>
-            </div>
-          </div>
-
-          <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ padding: '12px', background: '#fef3c7', color: '#d97706', borderRadius: '10px' }}><ShieldCheck size={24} /></div>
-            <div>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Admins Allowed</p>
-              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{adminEmails.length}</h3>
+              <h3 style={{ margin: '4px 0 0 0', fontSize: '24px', fontWeight: '700' }}>{categories ? categories.length : 0}</h3>
             </div>
           </div>
         </div>
 
-        {/* TAB 1: PRODUCTS INVENTORY TABLE & LIVE SEARCH */}
+        {/* TAB 1: PRODUCTS INVENTORY TABLE */}
         {(activeTab === 'dashboard' || activeTab === 'products') && (
           <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
             
-            {/* SEARCH & FILTERS TOOLBAR */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flex: 1, maxWidth: '500px' }}>
                 <div style={{ position: 'relative', flex: 1 }}>
@@ -198,7 +235,6 @@ export default function Admin({ setPage }) {
               </button>
             </div>
 
-            {/* PRODUCT TABLE */}
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '13px' }}>
@@ -219,7 +255,7 @@ export default function Admin({ setPage }) {
                         {product.name}
                       </td>
                       <td style={{ padding: '12px', color: '#475569' }}>{product.category}</td>
-                      <td style={{ padding: '12px', fontWeight: '700', color: '#16a34a' }}>${product.price}</td>
+                      <td style={{ padding: '12px', fontWeight: '700', color: '#16a34a' }}>AED {product.price}</td>
                       <td style={{ padding: '12px', textAlign: 'right' }}>
                         <button onClick={() => handleEditClick(product)} style={{ border: 'none', background: '#f1f5f9', padding: '6px 10px', borderRadius: '6px', marginRight: '6px', cursor: 'pointer' }}><Edit size={16} color="#0284c7" /></button>
                         <button onClick={() => handleDeleteProduct(product.id)} style={{ border: 'none', background: '#fef2f2', padding: '6px 10px', borderRadius: '6px', cursor: 'pointer' }}><Trash2 size={16} color="#dc2626" /></button>
@@ -227,14 +263,74 @@ export default function Admin({ setPage }) {
                     </tr>
                   ))
                 ) : (
-                  <tr><td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>No products found matching your search.</td></tr>
+                  <tr><td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>No products found. Add products using the green button above.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
         )}
 
-        {/* TAB 2: GRANT ADMIN ACCESS TO OTHER GMAIL ACCOUNTS */}
+        {/* TAB 2: CUSTOMER ORDERS MANAGEMENT */}
+        {activeTab === 'orders' && (
+          <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '16px' }}>Recent Customer Orders</h2>
+            
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '13px' }}>
+                  <th style={{ padding: '12px' }}>Order ID</th>
+                  <th style={{ padding: '12px' }}>Customer Info</th>
+                  <th style={{ padding: '12px' }}>Items</th>
+                  <th style={{ padding: '12px' }}>Total Price</th>
+                  <th style={{ padding: '12px' }}>Status</th>
+                  <th style={{ padding: '12px', textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.length > 0 ? (
+                  orders.map(order => (
+                    <tr key={order.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '12px', fontWeight: '600' }}>#{order.id}</td>
+                      <td style={{ padding: '12px' }}>
+                        <div style={{ fontWeight: '600' }}>{order.customerName || 'Guest User'}</div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>{order.phone || 'No Phone'} | {order.address || 'No Address'}</div>
+                      </td>
+                      <td style={{ padding: '12px', fontSize: '13px' }}>
+                        {order.items ? order.items.map(item => `${item.name} (x${item.quantity || 1})`).join(', ') : 'No Items'}
+                      </td>
+                      <td style={{ padding: '12px', fontWeight: '700', color: '#16a34a' }}>AED {order.total || order.price || 0}</td>
+                      <td style={{ padding: '12px' }}>
+                        <select 
+                          value={order.status || 'Pending'} 
+                          onChange={(e) => handleOrderStatusChange(order.id, e.target.value)}
+                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: order.status === 'Delivered' ? '#dcfce7' : '#fef3c7', fontWeight: '600' }}
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Shipped">Shipped</option>
+                          <option value="Delivered">Delivered</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      </td>
+                      <td style={{ padding: '12px', textAlign: 'right' }}>
+                        <button 
+                          onClick={() => handleDeleteOrder(order.id)} 
+                          title="Delete Order"
+                          style={{ border: 'none', background: '#fef2f2', padding: '6px 10px', borderRadius: '6px', cursor: 'pointer' }}
+                        >
+                          <Trash2 size={16} color="#dc2626" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr><td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>No customer orders received yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 3: ADMIN ACCESS MANAGEMENT */}
         {activeTab === 'access' && (
           <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #e2e8f0', maxWidth: '600px' }}>
             <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '8px' }}>Grant Admin Access</h2>
@@ -267,7 +363,7 @@ export default function Admin({ setPage }) {
         )}
       </main>
 
-      {/* 🟢 ADD / EDIT PRODUCT MODAL POPUP */}
+      {/* ADD / EDIT PRODUCT MODAL */}
       {isModalOpen && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1100 }}>
           <div style={{ backgroundColor: '#fff', padding: '32px', borderRadius: '16px', width: '100%', maxWidth: '500px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
@@ -293,7 +389,7 @@ export default function Admin({ setPage }) {
               </div>
 
               <div>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: '#475569' }}>Price ($)</label>
+                <label style={{ fontSize: '13px', fontWeight: '600', color: '#475569' }}>Price (AED)</label>
                 <input type="number" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} required style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px' }} />
               </div>
 

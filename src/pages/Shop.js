@@ -24,6 +24,15 @@ export default function Shop({ setPage, setSelected }) {
     fetchFirebaseProducts();
   }, []);
 
+  const handleViewDetails = (item) => {
+    if (typeof setSelected === 'function') {
+      setSelected(item);
+    }
+    if (typeof setPage === 'function') {
+      setPage('details'); // Full Product Detail Page par bhejega
+    }
+  };
+
   return (
     <main className="page">
       <div className="page-intro">
@@ -34,20 +43,25 @@ export default function Shop({ setPage, setSelected }) {
       <div className="product-grid">
         {products.map((item) => (
           <div key={item.id} className="product-card">
-            <img src={item.image} alt={item.title} />
+            <img 
+              src={item.image || item.img} 
+              alt={item.title || item.name} 
+              onClick={() => handleViewDetails(item)}
+              style={{ cursor: 'pointer' }}
+            />
             <div className="product-info">
-              <h3>{item.title}</h3>
+              <h3>{item.title || item.name}</h3>
               <p className="price">AED {item.price}</p>
               <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
                 <button 
                   className="secondary-btn" 
-                  onClick={() => { setSelected(item); setPage('details'); }}
+                  onClick={() => handleViewDetails(item)}
                 >
                   View
                 </button>
                 <button 
                   className="primary-btn" 
-                  onClick={() => addToCart(item)}
+                  onClick={() => addToCart && addToCart(item)}
                 >
                   Add to Cart
                 </button>
