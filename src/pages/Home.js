@@ -1,246 +1,226 @@
-import React, { useState, useEffect } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
-import { ShoppingBag, ArrowRight, ShieldCheck, Truck, Headphones, Sparkles } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Truck, ShieldCheck, Headphones, ArrowRight } from 'lucide-react';
+import { products } from '../data/products';
 
 export default function Home({ setPage }) {
-  const [featuredProducts, setFeaturedProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const { addToCart } = useCart();
-
-  // Navigation Safety Handler
-  const handleNavigate = (pageName) => {
-    if (typeof setPage === 'function') {
-      setPage(pageName);
-      window.scrollTo(0, 0);
-    } else {
-      console.warn('setPage function prop missing! Redirecting via fallback routing...');
+  // Theme options (Backgrounds & Images)
+  const themes = [
+    {
+      id: 'orange',
+      bg: 'linear-gradient(135deg, #2b1000 0%, #0f172a 100%)',
+      accent: '#f97316',
+      glow: 'rgba(249, 115, 22, 0.3)',
+      title: 'Chroma Electronics & Sound',
+      img: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=800&q=80'
+    },
+    {
+      id: 'green',
+      bg: 'linear-gradient(135deg, #022c22 0%, #0f172a 100%)',
+      accent: '#10b981',
+      glow: 'rgba(16, 185, 129, 0.3)',
+      title: 'Eco Gadgets & Smart Home',
+      img: 'https://images.unsplash.com/photo-1526738549149-8e07eca6c147?auto=format&fit=crop&w=800&q=80'
+    },
+    {
+      id: 'purple',
+      bg: 'linear-gradient(135deg, #2e1065 0%, #0f172a 100%)',
+      accent: '#a855f7',
+      glow: 'rgba(168, 85, 247, 0.3)',
+      title: 'Premium Wholesale Tech',
+      img: 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=800&q=80'
     }
-  };
+  ];
 
-  // Fetch Featured Products from Firebase
-  useEffect(() => {
-    const fetchHomeProducts = async () => {
-      try {
-        const querySnapshot = await getDocs(collection(db, 'products'));
-        const items = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-        setFeaturedProducts(items.slice(0, 8)); // Display top 8 items
-      } catch (error) {
-        console.error('Error fetching home products:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchHomeProducts();
-  }, []);
+  const [activeTheme, setActiveTheme] = useState(themes[0]);
+  const featuredProducts = products ? products.slice(0, 4) : [];
 
   return (
-    <div style={{ fontFamily: 'sans-serif', color: '#1e293b', backgroundColor: '#f8fafc', minHeight: '100vh' }}>
+    <div style={{ fontFamily: 'sans-serif', color: '#0f172a', backgroundColor: '#f8fafc' }}>
       
-      {/* 1. Hero Section */}
+      {/* 🟢 ANIMATED HERO BANNER */}
       <section style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+        background: activeTheme.bg,
         color: '#ffffff',
-        padding: '80px 20px',
-        textAlign: 'center',
-        position: 'relative'
+        padding: '70px 20px',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'background 0.8s ease'
       }}>
-        <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-          <span style={{
-            backgroundColor: 'rgba(22, 163, 74, 0.2)',
-            color: '#4ade80',
-            padding: '6px 16px',
-            borderRadius: '20px',
-            fontSize: '13px',
-            fontWeight: 'bold',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            marginBottom: '20px'
-          }}>
-            <Sparkles size={16} /> JK BROS TRADING
-          </span>
+        {/* Glow effect behind image */}
+        <div style={{
+          position: 'absolute',
+          top: '50%',
+          right: '15%',
+          transform: 'translate(50%, -50%)',
+          width: '350px',
+          height: '350px',
+          borderRadius: '50%',
+          background: activeTheme.glow,
+          filter: 'blur(90px)',
+          pointerEvents: 'none',
+          transition: 'background 0.8s ease'
+        }} />
 
-          <h1 style={{ fontSize: '42px', fontWeight: '800', marginBottom: '16px', lineHeight: '1.2' }}>
-            Quality Electronics & Everyday Essentials
-          </h1>
-
-          <p style={{ fontSize: '18px', color: '#94a3b8', marginBottom: '32px' }}>
-            Discover top-grade appliances, gadgets, and wholesale products at unbeatable prices.
-          </p>
-
-          <div style={{ display: 'flex', gap: '14px', justifyContent: 'center' }}>
-            {/* View All Products Button */}
-            <button
-              onClick={() => handleNavigate('shop')}
-              style={{
-                backgroundColor: '#16a34a',
-                color: '#fff',
-                border: 'none',
-                padding: '14px 28px',
-                borderRadius: '8px',
-                fontSize: '15px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 14px rgba(22, 163, 74, 0.4)'
-              }}
-            >
-              View All Products <ArrowRight size={18} />
-            </button>
-
-            <button
-              onClick={() => handleNavigate('categories')}
-              style={{
-                backgroundColor: 'transparent',
-                color: '#fff',
-                border: '1px solid #475569',
-                padding: '14px 28px',
-                borderRadius: '8px',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Browse Categories
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Features Info Bar */}
-      <section style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e8f0', padding: '24px 20px' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+        <div style={{
+          maxWidth: '1200px',
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap-reverse',
+          gap: '40px',
+          position: 'relative',
+          zIndex: 2
+        }}>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Truck color="#16a34a" size={28} />
-            <div>
-              <div style={{ fontWeight: 'bold', fontSize: '14px' }}>Fast Delivery</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>Quick delivery across UAE</div>
+          {/* Left Text Box */}
+          <div style={{ flex: '1 1 500px' }}>
+            <motion.h1 
+              key={activeTheme.title}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              style={{
+                fontSize: '46px',
+                fontWeight: '800',
+                lineHeight: '1.2',
+                margin: '0 0 16px 0',
+                letterSpacing: '-0.5px'
+              }}
+            >
+              {activeTheme.title}
+            </motion.h1>
+
+            <p style={{ fontSize: '18px', color: '#94a3b8', margin: '0 0 28px 0', lineHeight: '1.5' }}>
+              Discover top-grade appliances, gadgets, and wholesale products at unbeatable prices.
+            </p>
+
+            {/* Theme Color Switcher Buttons */}
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '30px', alignItems: 'center' }}>
+              <span style={{ fontSize: '13px', color: '#94a3b8', fontWeight: '600' }}>Select Theme:</span>
+              {themes.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTheme(t)}
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    backgroundColor: t.accent,
+                    border: activeTheme.id === t.id ? '2px solid #ffffff' : 'none',
+                    cursor: 'pointer',
+                    transform: activeTheme.id === t.id ? 'scale(1.2)' : 'scale(1)',
+                    transition: 'all 0.3s ease'
+                  }}
+                />
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              <button 
+                onClick={() => setPage('shop')}
+                style={{
+                  backgroundColor: activeTheme.accent,
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '14px 28px',
+                  borderRadius: '8px',
+                  fontSize: '15px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  transition: 'background-color 0.5s ease'
+                }}
+              >
+                View All Products <ArrowRight size={18} />
+              </button>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <ShieldCheck color="#16a34a" size={28} />
-            <div>
-              <div style={{ fontWeight: 'bold', fontSize: '14px' }}>Genuine Products</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>100% Quality Assurance</div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Headphones color="#16a34a" size={28} />
-            <div>
-              <div style={{ fontWeight: 'bold', fontSize: '14px' }}>24/7 Support</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>Dedicated customer support</div>
-            </div>
+          {/* Right Sliding Product Image */}
+          <div style={{ flex: '1 1 400px', textAlign: 'center' }}>
+            <AnimatePresence mode='wait'>
+              <motion.img 
+                key={activeTheme.img}
+                src={activeTheme.img} 
+                alt="Product Showcase" 
+                initial={{ opacity: 0, x: 100, scale: 0.9 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -100, scale: 0.9 }}
+                transition={{ duration: 0.6, ease: 'easeOut' }}
+                style={{
+                  width: '100%',
+                  maxHeight: '380px',
+                  objectFit: 'cover',
+                  borderRadius: '16px',
+                  boxShadow: '0 20px 30px -10px rgba(0, 0, 0, 0.7)'
+                }}
+              />
+            </AnimatePresence>
           </div>
 
         </div>
       </section>
 
-      {/* 3. Featured Products Grid */}
-      <section style={{ maxWidth: '1100px', margin: '50px auto', padding: '0 20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-          <div>
-            <h2 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>Featured Products</h2>
-            <p style={{ color: '#64748b', fontSize: '14px', margin: '4px 0 0 0' }}>Explore our top picks for you</p>
+      {/* 🟢 FEATURES BAR */}
+      <section style={{ backgroundColor: '#ffffff', borderBottom: '1px solid #e2e8f0', padding: '24px 20px' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ color: activeTheme.accent }}><Truck size={28} /></div>
+            <div>
+              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '700' }}>Fast Delivery</h4>
+              <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#64748b' }}>Quick delivery across UAE</p>
+            </div>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ color: activeTheme.accent }}><ShieldCheck size={28} /></div>
+            <div>
+              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '700' }}>Genuine Products</h4>
+              <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#64748b' }}>100% Quality Assurance</p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div style={{ color: activeTheme.accent }}><Headphones size={28} /></div>
+            <div>
+              <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '700' }}>24/7 Support</h4>
+              <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#64748b' }}>Dedicated customer support</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-          {/* View All Products Secondary Button */}
-          <button
-            onClick={() => handleNavigate('shop')}
-            style={{
-              backgroundColor: 'transparent',
-              color: '#16a34a',
-              border: 'none',
-              fontSize: '14px',
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
+      {/* 🟢 FEATURED PRODUCTS */}
+      <section style={{ padding: '48px 20px', maxWidth: '1200px', margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '24px' }}>
+          <div>
+            <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0 }}>Featured Products</h2>
+            <p style={{ color: '#64748b', margin: '4px 0 0 0', fontSize: '14px' }}>Explore our top picks for you</p>
+          </div>
+          <button onClick={() => setPage('shop')} style={{ background: 'none', border: 'none', color: activeTheme.accent, fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px' }}>
             View All <ArrowRight size={16} />
           </button>
         </div>
 
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Loading products...</div>
-        ) : featuredProducts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px', backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            No products available right now. Check Admin Panel to add items!
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '20px' }}>
-            {featuredProducts.map((product) => {
-              const img = Array.isArray(product.images) ? product.images[0] : (product.image || 'https://via.placeholder.com/200');
-
-              return (
-                <div
-                  key={product.id}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
-                    padding: '16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justify: 'space-between',
-                    transition: 'transform 0.2s',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
-                  }}
-                >
-                  <div>
-                    <img
-                      src={img}
-                      alt={product.title}
-                      style={{ width: '100%', height: '160px', objectFit: 'cover', borderRadius: '8px', marginBottom: '12px' }}
-                    />
-                    <span style={{ fontSize: '11px', fontWeight: 'bold', color: '#16a34a', backgroundColor: '#f0fdf4', padding: '3px 8px', borderRadius: '4px' }}>
-                      {product.category || 'General'}
-                    </span>
-                    <h3 style={{ fontSize: '15px', fontWeight: 'bold', marginTop: '8px', marginBottom: '4px', color: '#0f172a' }}>
-                      {product.title}
-                    </h3>
-                    <div style={{ fontSize: '16px', fontWeight: '800', color: '#16a34a', marginBottom: '14px' }}>
-                      AED {product.price}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => addToCart && addToCart(product)}
-                    style={{
-                      width: '100%',
-                      backgroundColor: '#f1f5f9',
-                      color: '#0f172a',
-                      border: 'none',
-                      padding: '10px',
-                      borderRadius: '6px',
-                      fontWeight: 'bold',
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justify: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <ShoppingBag size={16} /> Add to Cart
-                  </button>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '20px' }}>
+          {featuredProducts.map(product => (
+            <div key={product.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ height: '180px', overflow: 'hidden', background: '#f8fafc' }}>
+                <img src={product.image} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+              <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>{product.category}</span>
+                <h3 style={{ fontSize: '15px', fontWeight: '600', margin: '4px 0 10px 0', color: '#0f172a' }}>{product.name}</h3>
+                <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '17px', fontWeight: '700', color: activeTheme.accent }}>AED {product.price}</span>
+                  <button onClick={() => setPage('shop')} style={{ padding: '6px 12px', background: '#f1f5f9', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '600', cursor: 'pointer' }}>View</button>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
     </div>
