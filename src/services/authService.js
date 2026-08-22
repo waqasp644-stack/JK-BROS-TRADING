@@ -1,31 +1,12 @@
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-} from "firebase/auth";
+import { auth, googleProvider } from "../firebase"; // Verify file path
+import { signInWithPopup } from "firebase/auth";
 
-import { auth } from "../firebase";
-
-export const registerUser = async (email, password) => {
-  if (!auth) {
-    throw new Error("Firebase is not configured.");
+export const loginWithGoogle = async () => {
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (error) {
+    console.error("Google Auth Error:", error.code, error.message);
+    throw error;
   }
-
-  return createUserWithEmailAndPassword(auth, email, password);
-};
-
-export const loginUser = async (email, password) => {
-  if (!auth) {
-    throw new Error("Firebase is not configured.");
-  }
-
-  return signInWithEmailAndPassword(auth, email, password);
-};
-
-export const logoutUser = async () => {
-  if (!auth) {
-    throw new Error("Firebase is not configured.");
-  }
-
-  return signOut(auth);
 };

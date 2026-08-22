@@ -1,4 +1,72 @@
-import React,{createContext,useContext,useMemo,useState} from 'react';
-const CartContext=createContext();
-export function CartProvider({children}){const [cart,setCart]=useState([]);const addToCart=p=>setCart(c=>{const e=c.find(x=>x.id===p.id);return e?c.map(x=>x.id===p.id?{...x,qty:x.qty+1}:x):[...c,{...p,qty:1}]});const updateQty=(id,qty)=>setCart(c=>c.map(x=>x.id===id?{...x,qty:Math.max(1,qty)}:x));const remove=id=>setCart(c=>c.filter(x=>x.id!==id));const total=useMemo(()=>cart.reduce((s,x)=>s+x.price*x.qty,0),[cart]);return <CartContext.Provider value={{cart,addToCart,updateQty,remove,total}}>{children}</CartContext.Provider>}
-export const useCart=()=>useContext(CartContext);
+import React, { createContext, useContext, useState, useEffect } from 'react';
+
+const CartContext = createContext();
+
+export const useCart = () => useContext(CartContext);
+
+export const CartProvider = ({ children }) => {
+  const [cart, setCart] = useState(() => {
+    try {
+      const savedCart = localStorage.getItem('app_cart');
+      return savedCart ? JSON.parse(savedCart) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('app_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const addToCart = (product) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === product.id ? { ...item, qty: (item.qty || 1) + 1 } : item
+        );
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+  };
+
+  const updateQty = (id, newQty) => {
+    if (newQty <= 0) {
+      remove(id);
+      return;
+    }
+    setCart((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, qty: newQty } : item))
+    );
+  };
+
+  const remove = (id) => {
+    setCart((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    localStorage.removeItem('app_cart');
+  };
+
+  const total = cart.reduce((sum, item) => {
+    const price = Number(item.price) || 0;
+    const qty = Number(item.qty) || 1;
+    return sum + price * qty;
+  }, 0);
+
+  return (
+    <CartContext.Provider
+      value={{
+        cart,
+        total,
+        addToCart,
+        updateQty,
+        remove,
+        clearCart,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
+  );
+};

@@ -1,6 +1,19 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeApp } from "firebase/app";
+import { 
+  getAuth, 
+  GoogleAuthProvider, 
+  setPersistence, 
+  browserLocalPersistence 
+} from "firebase/auth";
+import { 
+  getFirestore, 
+  doc, 
+  getDoc, 
+  setDoc, 
+  updateDoc, 
+  collection, 
+  getDocs 
+} from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAVtVsAdopMHpD6xT2VuR74RAWjDOsLcZU",
@@ -12,10 +25,76 @@ const firebaseConfig = {
   measurementId: "G-FFET3RQHMS"
 };
 
-// Agar app pehle se initialize hai to wahi use karein, warna naya initialize karein
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-
+const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+setPersistence(auth, browserLocalPersistence);
+
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: 'select_account'
+});
+
+// Primary Owner Email Address
+export const PRIMARY_OWNER_EMAIL = "jkbrostrading@gmail.com"; 
+
+// Database functions
+export const getUserRole = async (userId, userEmail) => {
+  if (userEmail === PRIMARY_OWNER_EMAIL) return 'owner';
+  try {
+    const userDoc = await getDoc(doc(db, 'users', userId));
+    if (userDoc.exists()) {
+      return userDoc.data().role || 'user';
+    }
+    return 'user';
+  } catch (error) {
+    console.error("Error fetching user role:", error);
+    return 'user';
+  }
+};
+
+export const syncUserToFirestore = async (user) => {
+  if (!user) return;
+  const userRef = doc(db, 'users', user.uid);
+  const userSnap = await getDoc(userRef);
+
+  if (!userSnap.exists()) {
+    await setDoc(userRef, {
+      uid: user.uid,
+      email: user.email,
+      name: user.displayName || 'User',
+      role: user.email === PRIMARY_OWNER_EMAIL ? 'owner' : 'user',
+      createdAt: new Date()
+    });
+  }
+};
+
+export const getAllUsers = async () => {
+  try {
+    const querySnapshot = await getDocs(collection(db, 'users'));
+    const users = [];
+    querySnapshot.forEach((docSnap) => {
+      users.push({ id: docSnap.id, ...docSnap.data() });
+    });
+    return users;
+  } catch (error) {
+    console.error("Error fetching users:", error);
+    return [];
+  }
+};
+
+export const updateUserRole = async (userId, newRole) => {
+  try {
+    const userRef = doc(db, 'users', userId);
+    await updateDoc(userRef, {
+      role: newRole,
+      updatedAt: new Date()
+    });
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+};
 
 export default app;

@@ -54,9 +54,9 @@ export default function Contact() {
               +971 50 000 0000
             </a>
 
-            <a href="mailto:hello@jkbros.ae">
+            <a href="mailto:jkbrostrading@gmail.com">
               <Mail size={18} />
-              hello@jkbros.ae
+              jkbrostrading@gmail.com
             </a>
 
           </div>

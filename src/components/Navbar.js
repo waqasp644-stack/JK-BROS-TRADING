@@ -1,165 +1,118 @@
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X } from "lucide-react";
-import Button from "./Button";
+import React, { useState, useEffect } from "react";
+import { Search, User, ShoppingBag } from "lucide-react";
+import { auth, PRIMARY_OWNER_EMAIL } from "../../firebase/config";
+import { onAuthStateChanged } from "firebase/auth";
 
-const NAV_LINKS = [
-  { label: "Home", href: "#home" },
-  { label: "About", href: "#about" },
-  { label: "Services", href: "#services" },
-  { label: "Products", href: "#products" },
-  { label: "Why Us", href: "#why-us" },
-  { label: "Contact", href: "#contact" },
-];
+export default function Navbar({ page, setPage }) {
+  const [currentUser, setCurrentUser] = useState(null);
 
-function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("home");
-
-  // Change navbar background slightly once user scrolls
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+    });
+    return () => unsubscribe();
   }, []);
 
-  // Track which section is currently in view for the active indicator
-  useEffect(() => {
-    const sections = NAV_LINKS.map((l) => document.querySelector(l.href)).filter(Boolean);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: "-40% 0px -50% 0px" }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
-
-  const handleNavClick = (href) => {
-    setMobileOpen(false);
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
-  };
+  // Strict check: User LOGGED IN ho + Owner Email MATCH kare
+  const isOwner = Boolean(
+    currentUser &&
+    currentUser.email &&
+    currentUser.email.trim().toLowerCase() === (PRIMARY_OWNER_EMAIL || "jkbrostrading@gmail.com").trim().toLowerCase()
+  );
 
   return (
-    <motion.header
-      initial={{ y: -30, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-navy-950/80 backdrop-blur-xl border-b border-white/5 py-3" : "bg-transparent py-5"
-      }`}
+    <header
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "16px 40px",
+        backgroundColor: "#ffffff",
+        borderBottom: "1px solid #f1f5f9",
+        position: "sticky",
+        top: 0,
+        zIndex: 1000,
+      }}
     >
-      <nav className="max-w-7xl mx-auto px-6 lg:px-10 flex items-center justify-between">
-        <a
-          href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            handleNavClick("#home");
-          }}
-          className="font-display font-bold text-lg tracking-tight text-ivory"
-        >
-          JK Bros <span className="text-gradient-gold">Trading</span>
-        </a>
+      {/* Brand Logo */}
+      <div
+        onClick={() => setPage && setPage("home")}
+        style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }}
+      >
+        <span style={{ fontSize: "20px", fontWeight: "800", color: "#16a34a" }}>JK Bros</span>
+        <span style={{ fontSize: "12px", fontWeight: "bold", color: "#64748b", textTransform: "uppercase" }}>
+          Trading
+        </span>
+      </div>
 
-        {/* Desktop links */}
-        <ul className="hidden lg:flex items-center gap-9">
-          {NAV_LINKS.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleNavClick(link.href);
-                }}
-                className={`relative text-sm font-medium transition-colors duration-300 ${
-                  activeSection === link.href.slice(1)
-                    ? "text-gold-400"
-                    : "text-ivory/80 hover:text-ivory"
-                }`}
-              >
-                {link.label}
-                {activeSection === link.href.slice(1) && (
-                  <motion.span
-                    layoutId="active-nav-indicator"
-                    className="absolute -bottom-1.5 left-0 right-0 h-[2px] bg-gold-500 rounded-full"
-                  />
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-
-        <div className="hidden lg:block">
-          <Button variant="primary" onClick={() => handleNavClick("#contact")} className="!px-6 !py-2.5 text-xs">
-            Get In Touch
-          </Button>
-        </div>
-
-        {/* Mobile hamburger */}
+      {/* Main Navigation (NO ARRAYS, HARDCODED CONTROL) */}
+      <nav style={{ display: "flex", alignItems: "center", gap: "28px" }}>
         <button
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMobileOpen((v) => !v)}
-          className="lg:hidden text-ivory p-2"
+          onClick={() => setPage && setPage("home")}
+          style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: page === "home" ? "700" : "500", color: page === "home" ? "#16a34a" : "#334155" }}
         >
-          {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+          Home
+        </button>
+
+        <button
+          onClick={() => setPage && setPage("shop")}
+          style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: page === "shop" ? "700" : "500", color: page === "shop" ? "#16a34a" : "#334155" }}
+        >
+          Shop
+        </button>
+
+        <button
+          onClick={() => setPage && setPage("categories")}
+          style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: page === "categories" ? "700" : "500", color: page === "categories" ? "#16a34a" : "#334155" }}
+        >
+          Categories
+        </button>
+
+        {/* 🔒 STRICT ADMIN CHECK - DOES NOT SHOW UNLESS LOGGED IN */}
+        {isOwner === true && (
+          <button
+            onClick={() => setPage && setPage("admin")}
+            style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: "700", color: "#16a34a" }}
+          >
+            Admin
+          </button>
+        )}
+
+        <button
+          onClick={() => setPage && setPage("about")}
+          style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: page === "about" ? "700" : "500", color: page === "about" ? "#16a34a" : "#334155" }}
+        >
+          About
+        </button>
+
+        <button
+          onClick={() => setPage && setPage("contact")}
+          style={{ background: "none", border: "none", cursor: "pointer", fontSize: "14px", fontWeight: page === "contact" ? "700" : "500", color: page === "contact" ? "#16a34a" : "#334155" }}
+        >
+          Contact
         </button>
       </nav>
 
-      {/* Mobile menu */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.35, ease: "easeInOut" }}
-            className="lg:hidden overflow-hidden bg-navy-950/95 backdrop-blur-xl border-t border-white/5"
-          >
-            <ul className="flex flex-col gap-1 px-6 py-6">
-              {NAV_LINKS.map((link, i) => (
-                <motion.li
-                  key={link.href}
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                >
-                  <a
-                    href={link.href}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleNavClick(link.href);
-                    }}
-                    className={`block py-3 text-base font-medium border-b border-white/5 ${
-                      activeSection === link.href.slice(1) ? "text-gold-400" : "text-ivory/85"
-                    }`}
-                  >
-                    {link.label}
-                  </a>
-                </motion.li>
-              ))}
-              <div className="pt-4">
-                <Button
-                  variant="primary"
-                  onClick={() => handleNavClick("#contact")}
-                  className="w-full"
-                >
-                  Get In Touch
-                </Button>
-              </div>
-            </ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.header>
+      {/* User Actions */}
+      <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <button style={{ background: "#f8fafc", border: "none", padding: "8px", borderRadius: "50%", cursor: "pointer" }}>
+          <Search size={18} color="#64748b" />
+        </button>
+
+        <button
+          onClick={() => setPage && setPage(currentUser ? "profile" : "login")}
+          style={{ background: "#f8fafc", border: "none", padding: "8px", borderRadius: "50%", cursor: "pointer" }}
+        >
+          <User size={18} color={currentUser ? "#16a34a" : "#64748b"} />
+        </button>
+
+        <button
+          onClick={() => setPage && setPage("cart")}
+          style={{ backgroundColor: "#064e3b", color: "#ffffff", border: "none", padding: "8px 16px", borderRadius: "20px", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "600" }}
+        >
+          <ShoppingBag size={16} /> Cart
+        </button>
+      </div>
+    </header>
   );
 }
-
-export default Navbar;
